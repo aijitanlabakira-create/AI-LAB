@@ -27,6 +27,7 @@ def worker(step, context, on_tool=None):
     """実行役: ツールを使って1ステップを実行"""
     messages = [{"role": "system", "content":
                  "あなたは実行担当です。与えられたステップだけをツールを使って確実に実行し、"
+                 "調べ物は web_search で検索し、必要なら fetch_url で詳細を読んでください。"
                  "何をしたかを簡潔に報告してください。"}]
     return run_agent(f"これまでの経過:\n{context}\n\n今回のステップ: {step}", messages,
                      on_tool=on_tool)

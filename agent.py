@@ -42,6 +42,32 @@ def write_file(path: str, content: str) -> str:
         f.write(content)
     return f"{path} に保存しました"
 
+def web_search(query: str, max_results: int = 5) -> str:
+    """インターネットを検索して、タイトル・URL・概要を返す（最新情報や知らない事柄の調査に使う）
+
+    Args:
+        query: 検索キーワード
+        max_results: 取得件数（1〜10）
+    """
+    from ddgs import DDGS
+    hits = DDGS().text(query, region="jp-jp", max_results=max(1, min(int(max_results), 10)))
+    return "\n\n".join(f"{h['title']}\n{h['href']}\n{h['body']}" for h in hits) or "結果なし"
+
+def fetch_url(url: str) -> str:
+    """Webページを取得して本文テキストを返す（web_searchで見つけたURLの詳細を読む）
+
+    Args:
+        url: 取得するURL (http/https)
+    """
+    import re, urllib.request, html
+    if not url.startswith(("http://", "https://")):
+        return "http/https のURLのみ対応"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (AI-LAB agent)"})
+    raw = urllib.request.urlopen(req, timeout=15).read(2_000_000).decode("utf-8", "ignore")
+    raw = re.sub(r"(?is)<(script|style|noscript).*?</\1>", " ", raw)
+    text = html.unescape(re.sub(r"<[^>]+>", " ", raw))
+    return re.sub(r"\s+", " ", text).strip()[:6000]
+
 def confirm(command: str) -> bool:
     """シェル実行の確認。UIなどから差し替え可能"""
     return input(f"\n⚠ 実行しますか？ `{command}` [y/N]: ").lower() == "y"
@@ -60,7 +86,7 @@ def run_shell(command: str) -> str:
 
 CONFIRM = confirm
 
-TOOLS = {f.__name__: f for f in [get_time, list_files, read_file, write_file, run_shell]}
+TOOLS = {f.__name__: f for f in [get_time, web_search, fetch_url, list_files, read_file, write_file, run_shell]}
 
 SYSTEM = ("あなたは有能なエージェントです。目標を達成するため、必要に応じてツールを"
           "何度でも使い、結果を確認しながら進めてください。最後に日本語で結果を報告してください。")
