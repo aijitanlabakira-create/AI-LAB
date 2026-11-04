@@ -42,17 +42,23 @@ def write_file(path: str, content: str) -> str:
         f.write(content)
     return f"{path} に保存しました"
 
+def confirm(command: str) -> bool:
+    """シェル実行の確認。UIなどから差し替え可能"""
+    return input(f"\n⚠ 実行しますか？ `{command}` [y/N]: ").lower() == "y"
+
 def run_shell(command: str) -> str:
     """シェルコマンドを実行する（実行前にユーザー確認あり）
 
     Args:
         command: 実行するコマンド
     """
-    if input(f"\n⚠ 実行しますか？ `{command}` [y/N]: ").lower() != "y":
+    if not CONFIRM(command):
         return "ユーザーが拒否しました"
     r = subprocess.run(command, shell=True, cwd=WORKDIR,
                        capture_output=True, text=True, timeout=60)
     return (r.stdout + r.stderr)[:8000] or "(出力なし)"
+
+CONFIRM = confirm
 
 TOOLS = {f.__name__: f for f in [get_time, list_files, read_file, write_file, run_shell]}
 
@@ -60,7 +66,7 @@ SYSTEM = ("あなたは有能なエージェントです。目標を達成する
           "何度でも使い、結果を確認しながら進めてください。最後に日本語で結果を報告してください。")
 
 # ---- エージェントループ ----
-def run_agent(task, messages, max_steps=15):
+def run_agent(task, messages, max_steps=15, on_tool=None):
     messages.append({"role": "user", "content": task})
     for _ in range(max_steps):
         res = ollama.chat(model=MODEL, messages=messages, tools=list(TOOLS.values()))
@@ -70,7 +76,7 @@ def run_agent(task, messages, max_steps=15):
             return msg.content
         for call in msg.tool_calls:     # ツール実行 → 結果をモデルに返す
             name, args = call.function.name, call.function.arguments or {}
-            print(f"  🔧 {name}({args})")
+            (on_tool or (lambda n, a: print(f"  🔧 {n}({a})")))(name, args)
             try:
                 out = str(TOOLS[name](**args))
             except Exception as e:

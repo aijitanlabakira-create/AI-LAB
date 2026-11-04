@@ -12,11 +12,15 @@ ollama pull qwen2.5:7b
 | ファイル | 内容 |
 |---|---|
 | `agent.py` | 単体エージェント。ツール（時刻・ファイル操作・シェル実行※確認あり）を自律的に使う |
+| `app.py` | Gradio 画面。役割ごとの進行をリアルタイム表示（http://127.0.0.1:7860） |
 | `multi_agent.py` | 役割分担型。計画役 → 実行役 → レビュー役 → 報告役 |
 
 ```bash
 python agent.py
 python multi_agent.py
+python app.py
 ```
+
+画面ではシェル実行は既定で無効です（「シェル実行を許可」で有効化）。
 
 ファイル操作は `workspace/` フォルダ内に限定されます。
