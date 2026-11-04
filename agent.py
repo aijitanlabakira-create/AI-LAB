@@ -88,7 +88,9 @@ CONFIRM = confirm
 
 TOOLS = {f.__name__: f for f in [get_time, web_search, fetch_url, list_files, read_file, write_file, run_shell]}
 
-SYSTEM = ("あなたは有能なエージェントです。目標を達成するため、必要に応じてツールを"
+JA = "【重要】出力は必ず自然な日本語のみで書くこと。中国語・英語で文章を書いてはいけない。"
+
+SYSTEM = JA + ("あなたは有能なエージェントです。目標を達成するため、必要に応じてツールを"
           "何度でも使い、結果を確認しながら進めてください。最後に日本語で結果を報告してください。")
 
 # ---- エージェントループ ----

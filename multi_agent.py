@@ -2,21 +2,22 @@
 使い方: python multi_agent.py   ※ agent.py と同じフォルダに置く
 """
 import json, ollama
-from agent import TOOLS, run_agent
+from agent import TOOLS, run_agent, JA
 
 MODEL = "qwen2.5:7b"
 
 def ask(system, prompt, fmt=None):
     """ツールを使わない単発の問い合わせ"""
     res = ollama.chat(model=MODEL, format=fmt, messages=[
-        {"role": "system", "content": system},
+        {"role": "system", "content": JA + system},
         {"role": "user", "content": prompt}])
     return res.message.content
 
 # ---- 役割 ----
 def planner(goal):
     """計画役: 目標を小さなステップに分解（JSONで返す）"""
-    out = ask("あなたは計画担当です。目標を3〜6個の具体的なステップに分解し、"
+    out = ask("あなたは計画担当です。目標を具体的なステップに分解してください。"
+              "簡単な目標なら1〜2ステップ、複雑なものでも最大5ステップにし、重複させないこと。"
               '{"steps": ["...", "..."]} のJSONだけを返してください。', goal, fmt="json")
     try:
         return json.loads(out)["steps"]
@@ -25,16 +26,17 @@ def planner(goal):
 
 def worker(step, context, on_tool=None):
     """実行役: ツールを使って1ステップを実行"""
-    messages = [{"role": "system", "content":
+    messages = [{"role": "system", "content": JA +
                  "あなたは実行担当です。与えられたステップだけをツールを使って確実に実行し、"
                  "調べ物は web_search で検索し、必要なら fetch_url で詳細を読んでください。"
                  "何をしたかを簡潔に報告してください。"}]
-    return run_agent(f"これまでの経過:\n{context}\n\n今回のステップ: {step}", messages,
+    return run_agent(f"これまでの経過:\n{context}\n\n今回のステップ: {step}\n\n（日本語で報告すること）", messages,
                      on_tool=on_tool)
 
 def reviewer(goal, report):
     """レビュー役: 目標が達成されたか判定"""
-    out = ask("あなたはレビュー担当です。作業報告が目標を満たすか厳しく判定し、"
+    out = ask("あなたはレビュー担当です。計画の書き方ではなく、作業の『結果』が目標を満たしたかだけを判定してください。"
+              "目標が達成されていれば細かい表現の問題では差し戻さず ok を true にすること。"
               '{"ok": true/false, "feedback": "不足点や修正指示"} のJSONだけを返してください。',
               f"目標: {goal}\n\n作業報告:\n{report}", fmt="json")
     try:
