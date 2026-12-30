@@ -3,5 +3,14 @@
   "language": "ja",
   "made_for_kids": false,
   "contains_synthetic_media": false,
-  "voice": {"model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base", "reference": "assets/voice/tokino.wav", "text": "assets/voice/tokino.txt"}
+  "voice": {
+    "url": "http://127.0.0.1:50021",
+    "speaker": 84,
+    "credit": "VOICEVOX:青山龍星",
+    "speed": 0.95,
+    "intonation": 1.15,
+    "pitch": 0.05,
+    "blend_speaker": 13,
+    "blend": 0.7
+  }
 }

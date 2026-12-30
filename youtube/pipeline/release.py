@@ -17,6 +17,8 @@ def metadata(ep_dir):
     ep, cfg = load(ep_dir / "episode.json"), load(ROOT / "config.json")
     if len(ep["title"]) > 100 or len(ep["description"].encode()) > 5000 or set("<>") & set(ep["title"] + ep["description"]):
         sys.exit("タイトルは100文字、説明は5000バイトまでで、< と > は使えません")
+    if cfg["voice"]["credit"] not in ep["description"]:
+        sys.exit(f"説明文に、音声のクレジット「{cfg['voice']['credit']}」がありません（表記は利用条件です）")
     return {
         "snippet": {"title": ep["title"], "description": ep["description"], "tags": ep["tags"], "categoryId": cfg["category_id"],
                     "defaultLanguage": cfg["language"], "defaultAudioLanguage": cfg["language"]},

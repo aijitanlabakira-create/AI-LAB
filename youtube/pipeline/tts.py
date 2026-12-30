@@ -1,62 +1,53 @@
-"""台本の各行を刻野の声で読み上げる。
+"""台本の各行を VOICEVOX で読み上げる。先に VOICEVOX（アプリかエンジン）を起動しておく。
 
-使い方: python tts.py <エピソードのフォルダー> [--model モデルの場所] [--only 0_1,2_0]
-変更のない行は作り直さない。読みが崩れた行は --only で作り直せる（--seed で乱数を変える）。
+使い方: python tts.py <エピソードのフォルダー> [--speaker 番号] [--out フォルダー]
+各行の accent に標準語のアクセントを書く（書き方は README）。書いていない行は VOICEVOX の自動判定になる。
 """
-import argparse, hashlib, json, pathlib, re
+import argparse, io, json, pathlib, urllib.error, urllib.parse, urllib.request
 
 import numpy as np
 import soundfile as sf
-import torch
-from qwen_tts import Qwen3TTSModel
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 a = argparse.ArgumentParser()
 a.add_argument("episode", type=pathlib.Path)
-a.add_argument("--model")
-a.add_argument("--only", default="")
-a.add_argument("--seed", type=int, default=7)
+a.add_argument("--speaker", type=int)
+a.add_argument("--out", type=pathlib.Path)
 a = a.parse_args()
-
 cfg = json.loads((ROOT / "config.json").read_text("utf-8"))["voice"]
-ep = json.loads((a.episode / "episode.json").read_text("utf-8"))
-out = a.episode / "build" / "voice"
+speaker = a.speaker or cfg["speaker"]
+out = a.out or a.episode / "build" / "voice"
 out.mkdir(parents=True, exist_ok=True)
-only = set(filter(None, a.only.split(",")))
-ref = ROOT / cfg["reference"]
-ref_id = hashlib.sha256(ref.read_bytes()).hexdigest()
 
-jobs = []
-for si, scene in enumerate(ep["scenes"]):
+
+def post(path, body=None, **params):
+    url = f"{cfg['url']}{path}?{urllib.parse.urlencode({'speaker': speaker, **params})}"
+    data = json.dumps(body).encode() if body is not None else b""
+    try:
+        return urllib.request.urlopen(urllib.request.Request(url, data, {"Content-Type": "application/json"})).read()
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"VOICEVOX のエラー: {params} {e.read().decode()}")
+    except urllib.error.URLError as e:
+        raise SystemExit(f"VOICEVOX につながりません。起動しているか確認してください: {e.reason}")
+
+
+def synthesize(query):
+    """やわらかい話し方に、はっきりした話し方を混ぜる（同じキャラクターの声どうし）。"""
+    if a.speaker or not cfg.get("blend"):
+        return post("/synthesis", query)
+    return post("/synthesis_morphing", query, base_speaker=speaker, target_speaker=cfg["blend_speaker"], morph_rate=cfg["blend"])
+
+
+for old in out.glob("*.wav"):
+    old.unlink()
+for si, scene in enumerate(json.loads((a.episode / "episode.json").read_text("utf-8"))["scenes"]):
     for li, line in enumerate(scene["lines"]):
-        name = f"{si}_{li}"
-        text = line.get("read") or re.sub(r"\*\*", "", line["text"])
-        key = hashlib.sha256((ref_id + text).encode()).hexdigest()
-        stamp = out / f"{name}.key"
-        fresh = (out / f"{name}.wav").exists() and stamp.exists() and stamp.read_text() == key
-        if name in only or (not only and not fresh):
-            jobs.append((name, text, key))
-if not jobs:
-    raise SystemExit("読み上げはすべて最新です")
-
-gpu = torch.cuda.is_available()
-model = Qwen3TTSModel.from_pretrained(
-    a.model or cfg["model"], device_map="cuda:0" if gpu else "cpu", dtype=torch.float16 if gpu else torch.float32)
-voice = model.create_voice_clone_prompt(ref_audio=str(ref), ref_text=(ROOT / cfg["text"]).read_text("utf-8").strip())
-for name, text, key in jobs:
-    limit = 2 + len(text) * 0.3  # これより長くなる生成は、止まらなくなった失敗とみなして打ち切る（1秒 = 12.5トークン）
-    for attempt in range(8):
-        torch.manual_seed(a.seed + attempt)
-        wavs, sr = model.generate_voice_clone(text=text, language="Japanese", voice_clone_prompt=voice, max_new_tokens=int(limit * 12.5))
-        w = np.asarray(wavs[0], dtype=np.float32)
-        loud = np.flatnonzero(np.abs(w) > 0.012)
-        if len(loud):
-            w = w[max(0, loud[0] - sr // 25): loud[-1] + sr // 8]
-            if 0.5 < len(w) / sr and len(wavs[0]) / sr < limit - 0.2:
-                break
-    else:
-        raise SystemExit(f"{name} の読み上げに失敗しました: {text}")
-    w = w * (0.08 / np.sqrt(np.mean(w[np.abs(w) > 0.01] ** 2)))
-    sf.write(out / f"{name}.wav", np.clip(w, -0.98, 0.98), sr)
-    (out / f"{name}.key").write_text(key)
-    print(name, f"{len(w) / sr:.1f}秒", text, flush=True)
+        q = json.loads(post("/audio_query", text=line["text"].replace("**", "")))
+        if "accent" in line:
+            q["accent_phrases"] = json.loads(post("/accent_phrases", text=line["accent"], is_kana="true"))
+        q.update(speedScale=cfg["speed"], intonationScale=cfg["intonation"], pitchScale=cfg["pitch"],
+                 prePhonemeLength=0.12, postPhonemeLength=0.1)
+        w, sr = sf.read(io.BytesIO(synthesize(q)), dtype="float32")
+        w = w * (0.08 / np.sqrt(np.mean(w[np.abs(w) > 0.01] ** 2)))
+        sf.write(out / f"{si}_{li}.wav", np.clip(w, -0.98, 0.98), sr)
+        print(f"{si}_{li}", f"{len(w) / sr:.1f}秒", line["text"])

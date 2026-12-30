@@ -22,7 +22,7 @@ node youtube/pipeline/render.js youtube/episodes/001-first-task
 python youtube/pipeline/compose.py youtube/episodes/001-first-task
 ```
 
-ffmpeg が必要。音声は CPU でも作れる（1分の音声に数分）。`render.js` は文字のはみ出しを見つけると警告する。
+ffmpeg と、起動した [VOICEVOX](https://voicevox.hiroshiba.jp/)（無料。GPU がなくても動く）が必要。`render.js` は文字のはみ出しを見つけると警告する。
 
 ## 投稿の準備（最初の1回だけ、投稿する PC で）
 
@@ -51,11 +51,18 @@ AI が `approve` を実行してよいのは、人がその動画を見て OK �
 
 ## episode.json
 
-`scenes[].visual.type` は `title` / `stat` / `list` / `bars` / `prompt`。`lines[]` の `text` は字幕、`read` は読み方（省略すると字幕と同じ）、
+`scenes[].visual.type` は `title` / `stat` / `list` / `bars` / `prompt`。`lines[]` の `text` は字幕、`accent` は読みと標準語のアクセント、
 `reveal` はその時点で表示する項目の数。`**` で囲むと強調になる。
+
+### アクセントの書き方
+
+カタカナで書き、音が下がる直前の文字の後に `'` を付ける。下がらない語は最後に付ける。語の区切りは `/`、間を置く所は `、`。
+例: `オヨソ'/ナナ'ワリガ/コ'オカオ/ジッカンシテイマ'ス`（およそ七割が効果を実感しています）
+
+標準語のアクセント辞典に合わせる。省略すると自動判定になるが、ときどき外れる。
 
 ## 素材と権利
 
 - 刻野 理（ときの おさむ）: 当チャンネルのオリジナル。Animagine XL 4.0（CreativeML Open RAIL++-M）で生成し、口と目の差分も同じモデルで作成。
-- 声: Qwen3-TTS VoiceDesign（Apache 2.0）で文章の指定から新しく作成。実在の人の声は使っていない。
+- 声: VOICEVOX の青山龍星（「しっとり」に「ノーマル」を混ぜたもの）。個人は「VOICEVOX:青山龍星」の表記で商用利用できる。**企業が関わる場合は「ななはぴ」への事前確認が必要。** 説明文に表記がないと投稿できない。
 - フォント: Zen Kaku Gothic New（SIL OFL 1.1）。
