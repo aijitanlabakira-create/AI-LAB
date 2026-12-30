@@ -2,3 +2,7 @@ workspace/
 __pycache__/
 *.pyc
 .venv/
+
+# YouTube
+youtube/secrets/
+youtube/episodes/*/build/

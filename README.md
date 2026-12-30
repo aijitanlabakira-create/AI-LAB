@@ -20,3 +20,7 @@ python multi_agent.py
 ```
 
 ファイル操作は `workspace/` フォルダ内に限定されます。
+
+## YouTube AI 投稿
+
+お題の調査から動画の制作、確認、投稿までの仕組みは [youtube/README.md](youtube/README.md) を参照。

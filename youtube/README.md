@@ -1,0 +1,60 @@
+# YouTube AI 投稿
+
+お題の調査から投稿までを AI が行い、公開前に人が確認する仕組み。
+目標は、第1が収益化、第2が登録者1万人、第3が登録者10万人（第2・第3は、それに応じた視聴回数の増加を含む）。
+
+| 段階 | 担当 | やること |
+|---|---|---|
+| 1. お題 | AI（Claude） | Web で調べ、一次情報のある題材を選ぶ |
+| 2. 原稿 | AI（Claude） | `episodes/<番号-名前>/episode.json` を書く |
+| 3. 動画 | AI | `tts.py` → `render.js` → `compose.py` |
+| 4. 確認 | **人** | `build/video.mp4`・サムネイル・説明文を見て OK を出す |
+| 5. 投稿 | AI | `release.py upload` |
+
+承認の記録がない動画と、承認後に中身が変わった動画は投稿できない。二重投稿も止める。
+
+## 動画を作る
+
+```bash
+pip install -r youtube/requirements.txt && npm install playwright && npx playwright install chromium
+python youtube/pipeline/tts.py youtube/episodes/001-first-task
+node youtube/pipeline/render.js youtube/episodes/001-first-task
+python youtube/pipeline/compose.py youtube/episodes/001-first-task
+```
+
+ffmpeg が必要。音声は CPU でも作れる（1分の音声に数分）。`render.js` は文字のはみ出しを見つけると警告する。
+
+## 投稿の準備（最初の1回だけ、投稿する PC で）
+
+1. [Google Cloud](https://console.cloud.google.com/) でプロジェクトを作り、YouTube Data API v3 を有効にする。
+2. OAuth 同意画面を「外部」で作る。「テスト」のままだと許可が7日で切れるため、「本番環境」に切り替える。
+3. 認証情報で「OAuth クライアント ID」→「デスクトップ アプリ」を作り、JSON を `youtube/secrets/client_secret.json` に置く（Git には入らない）。
+4. `python youtube/pipeline/release.py auth` を実行し、ブラウザーで投稿先のチャンネルを許可する。
+
+## 確認と投稿
+
+```bash
+python youtube/pipeline/release.py approve youtube/episodes/001-first-task --by 名前
+python youtube/pipeline/release.py upload youtube/episodes/001-first-task --privacy private
+```
+
+`--privacy` の既定は `private`（非公開）。`--at 2027-01-05T18:00:00+09:00` を付けると、その時刻に公開される。
+AI が `approve` を実行してよいのは、人がその動画を見て OK と言ったときだけ。
+
+## お題と原稿の決まり
+
+- 数字は公的機関などの一次情報で確かめ、`research` に出典と確認方法を残す。確かめられない数字は使わない。
+- 毎回、当チャンネル独自の見解と、すぐ試せる手順を入れる。型だけ同じで中身の薄い動画は、収益化の対象外になりうる。
+- 健康・法律・金融・政治の助言はしない（専門家を装う AI は収益化の対象外）。
+- 実在の人物や、実際の出来事に見える映像を使うときは、`episode.json` に `"contains_synthetic_media": true` を書く。
+
+## episode.json
+
+`scenes[].visual.type` は `title` / `stat` / `list` / `bars` / `prompt`。`lines[]` の `text` は字幕、`read` は読み方（省略すると字幕と同じ）、
+`reveal` はその時点で表示する項目の数。`**` で囲むと強調になる。
+
+## 素材と権利
+
+- 刻野 理（ときの おさむ）: 当チャンネルのオリジナル。Animagine XL 4.0（CreativeML Open RAIL++-M）で生成し、口と目の差分も同じモデルで作成。
+- 声: Qwen3-TTS VoiceDesign（Apache 2.0）で文章の指定から新しく作成。実在の人の声は使っていない。
+- フォント: Zen Kaku Gothic New（SIL OFL 1.1）。

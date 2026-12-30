@@ -1,0 +1,8 @@
+# 投稿だけなら google-* の 2 つで足りる
+google-api-python-client
+google-auth-oauthlib
+# 動画の制作に必要
+numpy
+pillow
+soundfile
+qwen-tts

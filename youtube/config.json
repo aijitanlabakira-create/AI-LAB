@@ -1,0 +1,7 @@
+{
+  "category_id": "27",
+  "language": "ja",
+  "made_for_kids": false,
+  "contains_synthetic_media": false,
+  "voice": {"model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base", "reference": "assets/voice/tokino.wav", "text": "assets/voice/tokino.txt"}
+}
