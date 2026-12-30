@@ -21,7 +21,7 @@ out.mkdir(parents=True, exist_ok=True)
 
 
 def post(path, body=None, **params):
-    url = f"{cfg['url']}{path}?{urllib.parse.urlencode({'speaker': speaker, **params})}"
+    url = f"{cfg['url']}{path}?{urllib.parse.urlencode({**params, 'speaker': speaker})}"
     data = json.dumps(body).encode() if body is not None else b""
     try:
         return urllib.request.urlopen(urllib.request.Request(url, data, {"Content-Type": "application/json"})).read()
@@ -29,13 +29,6 @@ def post(path, body=None, **params):
         raise SystemExit(f"VOICEVOX のエラー: {params} {e.read().decode()}")
     except urllib.error.URLError as e:
         raise SystemExit(f"VOICEVOX につながりません。起動しているか確認してください: {e.reason}")
-
-
-def synthesize(query):
-    """やわらかい話し方に、はっきりした話し方を混ぜる（同じキャラクターの声どうし）。"""
-    if a.speaker or not cfg.get("blend"):
-        return post("/synthesis", query)
-    return post("/synthesis_morphing", query, base_speaker=speaker, target_speaker=cfg["blend_speaker"], morph_rate=cfg["blend"])
 
 
 for old in out.glob("*.wav"):
@@ -47,7 +40,7 @@ for si, scene in enumerate(json.loads((a.episode / "episode.json").read_text("ut
             q["accent_phrases"] = json.loads(post("/accent_phrases", text=line["accent"], is_kana="true"))
         q.update(speedScale=cfg["speed"], intonationScale=cfg["intonation"], pitchScale=cfg["pitch"],
                  prePhonemeLength=0.12, postPhonemeLength=0.1)
-        w, sr = sf.read(io.BytesIO(synthesize(q)), dtype="float32")
+        w, sr = sf.read(io.BytesIO(post("/synthesis", q)), dtype="float32")
         w = w * (0.08 / np.sqrt(np.mean(w[np.abs(w) > 0.01] ** 2)))
         sf.write(out / f"{si}_{li}.wav", np.clip(w, -0.98, 0.98), sr)
         print(f"{si}_{li}", f"{len(w) / sr:.1f}秒", line["text"])
