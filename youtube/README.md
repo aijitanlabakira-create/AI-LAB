@@ -22,7 +22,9 @@ node youtube/pipeline/render.js youtube/episodes/001-first-task
 python youtube/pipeline/compose.py youtube/episodes/001-first-task
 ```
 
-ffmpeg と、起動した [VOICEVOX](https://voicevox.hiroshiba.jp/)（無料。GPU がなくても動く）が必要。`render.js` は文字のはみ出しを見つけると警告する。
+ffmpeg と [Irodori-TTS](https://github.com/Aratako/Irodori-TTS) が必要。`tts.py` は Irodori-TTS の環境の Python で実行する（GPU がなくても動く。場面1つに1分ほど。初回は約5GBのダウンロードがある）。
+`--only 5` のように場面番号を指定すると、その場面だけ作り直せる。言い方が不自然な場面は、`episode.json` のその場面に `"seed": 20` のように書くと別の言い方になる。
+ダウンロードが止まるときは `HF_HUB_DISABLE_XET=1` を付ける。`render.js` は文字のはみ出しを見つけると警告する。
 
 ## 投稿の準備（最初の1回だけ、投稿する PC で）
 
@@ -51,15 +53,8 @@ AI が `approve` を実行してよいのは、人がその動画を見て OK �
 
 ## episode.json
 
-`scenes[].visual.type` は `title` / `stat` / `list` / `bars` / `prompt`。`lines[]` の `text` は字幕、`accent` は読みと標準語のアクセント、
+`scenes[].visual.type` は `title` / `stat` / `list` / `bars` / `prompt`。`lines[]` の `text` は字幕、`read` は読み方（字幕と違うときだけ書く）、
 `reveal` はその時点で表示する項目の数。`**` で囲むと強調になる。
-
-### アクセントの書き方
-
-カタカナで書き、音が下がる直前の文字の後に `'` を付ける。下がらない語は最後に付ける。語の区切りは `/`、間を置く所は `、`。
-例: `オヨソ'/ナナ'ワリガ/コ'オカオ/ジッカンシテイマ'ス`（およそ七割が効果を実感しています）
-
-標準語のアクセント辞典に合わせる。省略すると自動判定になるが、ときどき外れる。
 
 ## 制作の進め方
 
@@ -82,5 +77,5 @@ AI が `approve` を実行してよいのは、人がその動画を見て OK �
 ## 素材と権利
 
 - 刻野 理（ときの おさむ）: 当チャンネルのオリジナル。Animagine XL 4.0（CreativeML Open RAIL++-M）で生成し、口と目の差分も同じモデルで作成。
-- 声: VOICEVOX の青山龍星（ノーマル）。声を混ぜる加工は、音が重なって聞こえるため使わない。個人は「VOICEVOX:青山龍星」の表記で商用利用できる。**企業が関わる場合は「ななはぴ」への事前確認が必要。** 説明文に表記がないと投稿できない。
+- 声: Irodori-TTS v5（MIT ライセンス）で、言葉の説明だけから作った架空の声。`assets/voice/tokino.wav` が見本。実在の人の声は使っていない。AI 製と分かる、聞こえない電子透かし（SilentCipher）を入れる。
 - フォント: Zen Kaku Gothic New（SIL OFL 1.1）。
