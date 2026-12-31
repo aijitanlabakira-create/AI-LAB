@@ -7,9 +7,12 @@
     "model": "Aratako/Irodori-TTS-v5-Small",
     "codec": "Aratako/Semantic-DACVAE-Japanese-32dim",
     "reference": "assets/voice/tokino.wav",
-    "style": "微笑みを含んだ、親しみやすく穏やかな会話。普通の速さで、抑揚が豊か。",
-    "tag": "[friendly, warm, conversational]",
-    "seed": 13,
-    "steps": 32
+    "style": "穏やかで優しい語りかけ。中程度の速さで、力みがなく、自然な抑揚で話す。",
+    "tag": "[calm, gentle, reassuring]",
+    "seed": 21,
+    "steps": 32,
+    "hz": 100,
+    "hz_tolerance": 2,
+    "takes": 6
   }
 }

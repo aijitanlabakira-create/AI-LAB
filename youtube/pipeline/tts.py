@@ -2,9 +2,11 @@
 
 使い方: python tts.py <エピソードのフォルダー> [--only 場面番号 ...] [--model ファイル] [--codec ファイル]
 話の流れが切れないよう、場面ごとに続けて話させてから、間（ま）の位置で行に分ける。
+声の高さの中央値が config.json の hz から外れた場面は、takes 回まで録り直し、一番近いものを使う。
 """
 import argparse, itertools, json, pathlib, re
 
+import librosa
 import numpy as np
 import soundfile as sf
 from irodori_tts.checkpoint import download_hf_checkpoint
@@ -50,6 +52,26 @@ def split(w, sr, lengths):
     return [w[max(0, edges[i] - 4) * hop: (edges[i + 1] + 10) * hop] for i in range(0, len(edges), 2)]
 
 
+def pitch(w, sr):
+    y = librosa.resample(w, orig_sr=sr, target_sr=16000)
+    return float(np.nanmedian(librosa.pyin(y, fmin=60, fmax=350, sr=16000, frame_length=1024)[0]))
+
+
+def speak(text, seed):
+    best = None
+    for take in range(cfg["takes"]):
+        r = runtime.synthesize(SamplingRequest(
+            text=text, ref_wav=str(ROOT / cfg["reference"]), style_caption=cfg["style"],
+            seed=seed + take, num_steps=cfg["steps"]), log_fn=None)
+        w = r.audio.squeeze().cpu().numpy().astype(np.float32)
+        hz = pitch(w, r.sample_rate)
+        if best is None or abs(hz - cfg["hz"]) < abs(best[2] - cfg["hz"]):
+            best = w, r.sample_rate, hz, seed + take
+        if abs(hz - cfg["hz"]) <= cfg["hz_tolerance"]:
+            break
+    return best
+
+
 runtime = InferenceRuntime.from_key(RuntimeKey(
     checkpoint=a.model or download_hf_checkpoint(cfg["model"]), codec_repo=a.codec or cfg["codec"],
     model_device="cpu", split_rare_tokens=True))
@@ -57,15 +79,13 @@ for si, scene in enumerate(json.loads((a.episode / "episode.json").read_text("ut
     if a.only is not None and si not in a.only:
         continue
     texts = [line.get("read", line["text"]).replace("**", "") for line in scene["lines"]]
-    r = runtime.synthesize(SamplingRequest(
-        text=cfg["tag"] + "[pause]".join(texts), ref_wav=str(ROOT / cfg["reference"]), style_caption=cfg["style"],
-        seed=scene.get("seed", cfg["seed"]), num_steps=cfg["steps"]), log_fn=None)
-    w = r.audio.squeeze().cpu().numpy().astype(np.float32)
+    w, sr, hz, seed = speak(cfg["tag"] + "[pause]".join(texts), scene.get("seed", cfg["seed"]))
+    print(f"場面{si}: {hz:.1f}Hz（seed {seed}）", flush=True)
     w *= 0.08 / np.sqrt(np.mean(w[np.abs(w) > 0.01] ** 2))
-    for li, part in enumerate(split(w, r.sample_rate, [len(re.sub(r"[、。？]", "", t)) for t in texts])):
-        fade = np.linspace(0, 1, r.sample_rate // 100, dtype=np.float32)
+    for li, part in enumerate(split(w, sr, [len(re.sub(r"[、。？]", "", t)) for t in texts])):
+        fade = np.linspace(0, 1, sr // 100, dtype=np.float32)
         part = np.clip(part, -0.98, 0.98)
         part[: len(fade)] *= fade
         part[-len(fade):] *= fade[::-1]
-        sf.write(out / f"{si}_{li}.wav", part, r.sample_rate)
-        print(f"{si}_{li}", f"{len(part) / r.sample_rate:.1f}秒", texts[li], flush=True)
+        sf.write(out / f"{si}_{li}.wav", part, sr)
+        print(f"{si}_{li}", f"{len(part) / sr:.1f}秒", texts[li], flush=True)
